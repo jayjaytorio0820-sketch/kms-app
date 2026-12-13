@@ -63,11 +63,22 @@ input:focus{outline:2px solid var(--red);border-color:var(--red)}
 {
 const ROLE = window.KMS_ROLE || 'driver';            // 'driver' or 'gps'
 const VALID_MIN = 5;
-const ACCOUNTS = {
-  driver:   {pw:'1234', role:'driver', name:'Juan Dela Cruz'},
-  helper:   {pw:'1234', role:'driver', name:'Pedro Santos'},
-  operator: {pw:'1234', role:'gps',    name:'GPS Operator'}
-};
+const SB_URL = 'https://uhcbhblsmydozcdgyqzy.supabase.co';
+const SB_KEY = 'sb_publishable_QW93Q0F33RwqJrSbSTqIOA_YteMQF8r';
+const ERR = {BAD_LOGIN:'Mali ang username o password.',INACTIVE:'Naka-deactivate ang account na ito. Kausapin ang GPS Operator.',WRONG_APP:'Hindi para sa app na ito ang account na iyan.',SESSION_EXPIRED:'Nag-expire ang session. Mag-login ulit.',NOT_FOUND:'Hindi kilala ang QR code na ito.',CANNOT_CONFIRM:'Hindi na ma-confirm: expired o nagamit na ang QR.',MISSING_FIELDS:'Punan ang lahat ng field.'};
+async function rpc(fn, args){
+  let r;
+  try { r = await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}) }
+  catch { throw new Error('Walang internet. Subukan ulit.') }
+  const j = await r.json().catch(()=>null);
+  if (!r.ok) {
+    const code = (j && j.message || '').trim();
+    if (code==='SESSION_EXPIRED' && S.user) { S.user=null; save('kms_user',null); setTimeout(()=>go('login'),0) }
+    throw new Error(ERR[code] || 'May error sa server.');
+  }
+  return j;
+}
+const busy = (el,on) => { if (el) { el.disabled=on; el.style.opacity=on?.6:1 } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k,v) => { try { localStorage.setItem(k,JSON.stringify(v)) } catch {} };
@@ -79,8 +90,8 @@ let tt; const toast = m => { toastEl.textContent=m; toastEl.classList.add('show'
 const LOGO = `<svg class="logo" viewBox="0 0 96 106" aria-label="KMS logo"><path d="M48 3 91 28v50L48 103 5 78V28Z" fill="#c8371e"/><path d="M48 14 81 33v40L48 92 15 73V33Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><text x="48" y="62" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-weight="800" font-size="26">KMS</text></svg>`;
 const CHECK = `<svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="#1d7a46" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6"/></svg>`;
 
-const S = { user: load('kms_user',null), qr: load('kms_lastQR',null), form: load('kms_form',{name:'',plate:'',unit:''}), scanned:null, logs: load('kms_logs',[]), screen:'' };
-if (S.user && S.user.role !== ROLE) S.user = null;
+const S = { user: load('kms_user2',null), qr: load('kms_qr2',null), form: load('kms_form',{name:'',plate:'',unit:''}), scanned:null, logs: [], confirmed:null, screen:'' };
+if (S.user && S.user.app !== ROLE) S.user = null;
 let timer, stream, scanLoop;
 
 const top = (title,back) => `<div class="top">${back?`<button class="back" data-go="${back}">‹ Back</button>`:'<span style="width:60px"></span>'}<div style="text-align:center"><b>${title}</b><small>${esc(S.user.name)}</small></div><button class="back" data-out>Log out</button></div>`;
@@ -95,7 +106,7 @@ const screens = {
     <label class="f">Password<input type="password" id="p" autocomplete="current-password" required></label>
     <p class="err" id="err"></p>
     <button class="btn">LOGIN</button>
-    <p class="hint">Demo: ${ROLE==='driver'?'driver / 1234 · helper / 1234':'operator / 1234'}</p>
+    <p class="hint">Kailangan ng internet.</p>
   </form>`,
 
   form: () => `${top('Driver')}<form class="body" id="clear">
@@ -110,33 +121,33 @@ const screens = {
     <h1>Your QR Code</h1><p class="sub">Ipakita ito sa GPS Operator.</p>
     <div class="qr" id="qrHere"></div>
     <p class="hint">Valid for <b id="cd"></b></p>
-    <div class="card"><div><span>Name</span><b>${esc(S.qr.name)}</b></div><div><span>Plate #</span><b>${esc(S.qr.plate)}</b></div><div><span>Unit #</span><b>${esc(S.qr.unit)}</b></div></div>
+    <div class="card"><div><span>Name</span><b>${esc(S.qr.name)}</b></div><div><span>Plate #</span><b>${esc(S.qr.plate)}</b></div><div><span>Unit #</span><b>${esc(S.qr.unit)}</b></div><div><span>Code</span><b>${esc(S.qr.code)}</b></div></div>
   </div>`,
 
   scan: () => `${top('GPS Operator')}<div class="body">
     <h1>Scan QR</h1><p class="sub">Itapat ang camera sa QR code ng driver.</p>
     <div class="view" id="view"><video id="vid" playsinline muted></video><i></i><i></i><i></i><i></i><s></s><span id="vmsg">Pindutin ang SCAN QR</span></div>
     <button class="btn" id="scanBtn">SCAN QR</button>
-    <button class="link" data-go="history">History (${S.logs.length})</button>
+    <button class="link" data-go="history">History ngayong araw</button>
   </div>`,
 
-  details: () => { const s=S.scanned, valid=Date.now()<s.exp, used=S.logs.some(l=>l.qr===s.id);
+  details: () => { const s=S.scanned, ok=s.status==='valid';
     return `${top('GPS Operator','scan')}<div class="body">
     <h1>Details</h1>
-    <span class="pill ${valid&&!used?'ok':'bad'}">${used?'Nagamit na ang QR':valid?'Valid QR':'Expired QR'}</span>
-    <div class="card"><div><span>Name</span><b>${esc(s.name)}</b></div><div><span>Plate #</span><b>${esc(s.plate)}</b></div><div><span>Unit #</span><b>${esc(s.unit)}</b></div><div><span>Generated</span><b>${esc(fmt(s.ts))}</b></div></div>
-    ${valid&&!used?'<button class="btn" id="confirm" style="margin-top:auto">CONFIRM DETAILS</button>':'<p class="hint" style="margin-top:auto">Hilingin sa driver na gumawa ng bagong QR.</p>'}
+    <span class="pill ${ok?'ok':'bad'}">${{valid:'Valid QR',expired:'Expired QR',confirmed:'Na-confirm na ang QR'}[s.status]}</span>
+    <div class="card"><div><span>Name</span><b>${esc(s.name)}</b></div><div><span>Plate #</span><b>${esc(s.plate)}</b></div><div><span>Unit #</span><b>${esc(s.unit)}</b></div><div><span>Driver account</span><b>${esc(s.driver_username)}</b></div><div><span>Generated</span><b>${esc(fmt(s.created_at))}</b></div><div><span>Code</span><b>${esc(s.code)}</b></div></div>
+    ${ok?'<button class="btn" id="confirm" style="margin-top:auto">CONFIRM DETAILS</button>':'<p class="hint" style="margin-top:auto">Hilingin sa driver na gumawa ng bagong QR.</p>'}
     <button class="btn alt" data-go="scan">Scan again</button>
   </div>` },
 
   ok: () => `${top('GPS Operator')}<div class="body">
-    <div class="done">${CHECK}<h1>Confirmed</h1><p class="sub" style="margin:0">Na-record ang clearance ni ${esc(S.logs[0]?.name)}.</p></div>
+    <div class="done">${CHECK}<h1>Confirmed</h1><p class="sub" style="margin:0">Na-record ang clearance ni ${esc(S.confirmed?.name)} (${esc(S.confirmed?.unit)}).</p></div>
     <button class="btn" data-go="scan">Scan next QR</button>
   </div>`,
 
   history: () => `${top('History','scan')}<div class="body">
     <h1>History</h1>
-    ${S.logs.length?`<ul class="log">${S.logs.map(l=>`<li><b>${esc(l.plate)} · ${esc(l.unit)}</b><small>${esc(l.name)} · ${esc(fmt(l.at))}</small></li>`).join('')}</ul>`:'<p class="hint">Wala pang na-confirm.</p>'}
+    <div id="histList"><p class="hint">Loading…</p></div>
   </div>`
 };
 
@@ -150,15 +161,25 @@ function go(scr){
   if (!S.user) scr = 'login';
   S.screen = scr; app.innerHTML = screens[scr](); window.scrollTo(0,0);
   if (scr==='qr') {
-    const q = qrcode(0,'M'); q.addData('KMS1|'+JSON.stringify(S.qr)); q.make();
+    const q = qrcode(0,'M'); q.addData('KMS2|'+S.qr.id); q.make();
     document.getElementById('qrHere').innerHTML = q.createSvgTag({cellSize:6, margin:2, scalable:true});
-    const tick = () => { const l=S.qr.exp-Date.now(); if (l<=0) { toast('Expired na ang QR. Gumawa ng bago.'); go('form'); return }
+    const exp = new Date(S.qr.expires_at).getTime();
+    const tick = () => { const l=exp-Date.now(); if (l<=0) { toast('Expired na ang QR. Gumawa ng bago.'); go('form'); return }
       document.getElementById('cd').textContent = Math.floor(l/60000)+':'+String(Math.floor(l/1000)%60).padStart(2,'0') };
     tick(); timer = setInterval(tick,1000);
   }
   if (scr==='scan') startCam();
+  if (scr==='history') loadHistory();
 }
-const home = () => ROLE==='driver' ? (S.qr && S.qr.by===S.user.u && Date.now()<S.qr.exp ? 'qr' : 'form') : 'scan';
+async function loadHistory(){
+  const from=new Date(); from.setHours(0,0,0,0);
+  try {
+    const rows = (await rpc('kms_admin_clearances',{p_token:S.user.token,p_from:from.toISOString(),p_to:new Date(Date.now()+60e3).toISOString()})||[]).filter(r=>r.status==='confirmed');
+    const el=document.getElementById('histList'); if (!el) return;
+    el.innerHTML = rows.length ? `<ul class="log">${rows.map(l=>`<li><b>${esc(l.plate)} · ${esc(l.unit)}</b><small>${esc(l.name)} · ${esc(fmt(l.confirmed_at))} · ${esc(l.operator)}</small></li>`).join('')}</ul>` : '<p class="hint">Wala pang na-confirm ngayong araw.</p>';
+  } catch(e){ const el=document.getElementById('histList'); if (el) el.innerHTML='<p class="hint">'+esc(e.message)+'</p>' }
+}
+const home = () => ROLE==='driver' ? (S.qr && S.qr.by===S.user.username && Date.now()<new Date(S.qr.expires_at).getTime() ? 'qr' : 'form') : 'scan';
 
 async function startCam(){
   const vid = document.getElementById('vid'), view = document.getElementById('view'), msg = document.getElementById('vmsg');
@@ -187,33 +208,44 @@ async function startCam(){
   scanLoop = requestAnimationFrame(loop);
 }
 
-function accept(text){
-  if (!text.startsWith('KMS1|')) { toast('Hindi KMS QR code ito.'); return }
-  try { S.scanned = JSON.parse(text.slice(5)); vib(80); go('details') } catch { toast('Hindi mabasa ang QR.') }
+let looking = false, lastBad = '';
+async function accept(text){
+  if (looking) return;
+  const m = /^KMS2\|([0-9a-f-]{36})$/i.exec(text);
+  if (!m) { if (text!==lastBad) { lastBad=text; toast('Hindi KMS QR code ito.') } return }
+  looking = true; vib(60);
+  try { S.scanned = await rpc('kms_lookup_clearance',{p_token:S.user.token,p_id:m[1]}); go('details') }
+  catch(e){ toast(e.message) }
+  setTimeout(()=>{ looking=false }, 1200);
 }
 
 document.addEventListener('submit', e => {
   e.preventDefault();
+  const btn = e.target.querySelector('button.btn');
   if (e.target.id==='login') {
-    const u=document.getElementById('u').value.trim().toLowerCase(), p=document.getElementById('p').value, a=ACCOUNTS[u];
-    if (!a || a.pw!==p) { document.getElementById('err').textContent='Mali ang username o password.'; return }
-    if (a.role!==ROLE) { document.getElementById('err').textContent='Hindi para sa app na ito ang account na iyan.'; return }
-    S.user={u,role:ROLE,name:a.name}; save('kms_user',S.user); go(home());
+    const err=document.getElementById('err'); err.textContent=''; busy(btn,true);
+    rpc('kms_login',{p_username:document.getElementById('u').value,p_password:document.getElementById('p').value,p_app:ROLE==='driver'?'driver':'operator'})
+      .then(r=>{ S.user={...r,app:ROLE}; save('kms_user2',S.user); go(home()) })
+      .catch(x=>{ err.textContent=x.message; busy(btn,false) });
   }
   if (e.target.id==='clear') {
     S.form={name:fn.value.trim(),plate:fp.value.trim().toUpperCase(),unit:fu.value.trim().toUpperCase()}; save('kms_form',S.form);
-    const now=Date.now(); S.qr={...S.form,id:'Q'+now.toString(36).toUpperCase(),by:S.user.u,ts:now,exp:now+VALID_MIN*60000};
-    save('kms_lastQR',S.qr); vib(40); go('qr');
+    busy(btn,true);
+    rpc('kms_create_clearance',{p_token:S.user.token,p_name:S.form.name,p_plate:S.form.plate,p_unit:S.form.unit})
+      .then(r=>{ S.qr={...r,by:S.user.username}; save('kms_qr2',S.qr); vib(40); go('qr') })
+      .catch(x=>{ toast(x.message); busy(btn,false) });
   }
 });
 document.addEventListener('click', e => {
   const b=e.target.closest('button'); if (!b) return;
-  if (b.hasAttribute('data-out')) { S.user=null; save('kms_user',null); S.scanned=null; go('login'); return }
+  if (b.hasAttribute('data-out')) { const t=S.user?.token; if (t) rpc('kms_logout',{p_token:t}).catch(()=>{}); S.user=null; save('kms_user2',null); S.scanned=null; go('login'); return }
   if (b.dataset.go) go(b.dataset.go);
   if (b.id==='scanBtn') startCam();
   if (b.id==='confirm') {
-    const s=S.scanned; S.logs.unshift({qr:s.id,name:s.name,plate:s.plate,unit:s.unit,at:Date.now(),by:S.user.u});
-    save('kms_logs',S.logs); S.scanned=null; vib(60); go('ok');
+    busy(b,true);
+    rpc('kms_confirm_clearance',{p_token:S.user.token,p_id:S.scanned.id})
+      .then(r=>{ S.confirmed=r; S.scanned=null; vib(80); go('ok') })
+      .catch(x=>{ toast(x.message); busy(b,false) });
   }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if (S.screen==='scan') startCam() });
