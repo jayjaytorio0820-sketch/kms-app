@@ -65,7 +65,7 @@ const ROLE = window.KMS_ROLE || 'driver';            // 'driver' or 'gps'
 const VALID_MIN = 5;
 const SB_URL = 'https://uhcbhblsmydozcdgyqzy.supabase.co';
 const SB_KEY = 'sb_publishable_QW93Q0F33RwqJrSbSTqIOA_YteMQF8r';
-const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated. Please contact the GPS Operator.',WRONG_APP:'This account can't be used in this app.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_FOUND:'QR code not recognized.',CANNOT_CONFIRM:'Can't confirm: the QR is expired or already used.',MISSING_FIELDS:'Please fill in all fields.'};
+const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated. Please contact the GPS Operator.',WRONG_APP:'This account can’t be used in this app.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_FOUND:'QR code not recognized.',CANNOT_CONFIRM:'Can’t confirm: the QR is expired or already used.',MISSING_FIELDS:'Please fill in all fields.'};
 async function rpc(fn, args){
   let r;
   try { r = await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}) }
@@ -125,10 +125,10 @@ const screens = {
   </div>`,
 
   scan: () => `${top('GPS Operator')}<div class="body">
-    <h1>Scan QR</h1><p class="sub">Point the camera at the driver's QR code.</p>
+    <h1>Scan QR</h1><p class="sub">Point the camera at the driver’s QR code.</p>
     <div class="view" id="view"><video id="vid" playsinline muted></video><i></i><i></i><i></i><i></i><s></s><span id="vmsg">Tap SCAN QR</span></div>
     <button class="btn" id="scanBtn">SCAN QR</button>
-    <button class="link" data-go="history">Today's history</button>
+    <button class="link" data-go="history">Today’s history</button>
   </div>`,
 
   details: () => { const s=S.scanned, ok=s.status==='valid';
@@ -188,7 +188,7 @@ async function startCam(){
   try {
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
   } catch (e) {
-    msg.textContent = 'Can't open the camera. Allow the Camera permission, then tap SCAN QR.';
+    msg.textContent = 'Can’t open the camera. Allow the Camera permission, then tap SCAN QR.';
     return;
   }
   if (S.screen!=='scan') { stopCam(); return }
