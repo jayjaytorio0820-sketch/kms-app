@@ -9,7 +9,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="KMS Operator"
+        android:label="KMS GPS Operator"
         android:theme="@style/Theme.KMS">
         <activity
             android:name="com.jj.kms.MainActivity"

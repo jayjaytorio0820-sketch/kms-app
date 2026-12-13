@@ -8,20 +8,23 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 106'%3E%3Cpath d='M48 3 91 28v50L48 103 5 78V28Z' fill='%23c8371e'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#e7e4df;--panel:#fff;--ink:#141210;--mute:#6b655e;--line:#d8d3cc;--soft:#f4f2ef;--red:#c8371e;--ok:#1d7a46;--warn:#a86a00}
+:root{color-scheme:light;--bg:#e7e4df;--panel:#fff;--ink:#141210;--mute:#6b655e;--line:#d8d3cc;--soft:#f4f2ef;--red:#c8371e;--issue:#c8371e;--turn:#1f6f8b;--ok:#1d7a46}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{margin:0;line-height:1.1}
 button,input,select{font:inherit}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .btn{border:0;border-radius:12px;min-height:44px;padding:10px 18px;font-weight:700;cursor:pointer;background:var(--red);color:#fff}
 .btn.alt{background:var(--soft);color:var(--ink);border:1.5px solid var(--line)}
-.btn.dark{background:var(--ink)}
-input,select{padding:11px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);min-height:44px}
+.btn:disabled{opacity:.5;cursor:default}
+input,select{padding:10px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);min-height:44px}
 label.f{display:grid;gap:5px;font-size:14px;font-weight:500}
-.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
-.pill.confirmed{background:#1d7a4620;color:var(--ok)}.pill.pending{background:#a86a0020;color:var(--warn)}.pill.expired{background:#c8371e1c;color:var(--red)}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.tag.issue{background:#c8371e1c;color:var(--issue)}.tag.turnin{background:#1f6f8b1c;color:var(--turn)}
+.role{display:inline-block;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.warn{display:inline-block;font-size:12px;font-weight:700;color:#7a4f00;background:#f5d77a66;border-radius:6px;padding:0 6px}
 .hide{display:none!important}
+.muted{color:var(--mute);font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -43,8 +46,8 @@ label.f{display:grid;gap:5px;font-size:14px;font-weight:500}
 <section id="login">
  <div class="art">
   <svg width="64" height="70" viewBox="0 0 96 106" aria-label="KMS logo"><path d="M48 3 91 28v50L48 103 5 78V28Z" fill="#c8371e"/><text x="48" y="62" text-anchor="middle" fill="#fff" font-family="Schibsted Grotesk,sans-serif" font-weight="800" font-size="26">KMS</text></svg>
-  <div><h1>Key Management <b>Admin</b></h1><p>For GPS Operators only. See every clearance from the Driver and Operator apps, and manage all accounts.</p></div>
-  <div class="flow"><span>Driver app: Generate QR</span>→<span>Operator app: Scan + Confirm</span>→<span>Admin: Records + Analytics</span></div>
+  <div><h1>Key Management <b>Admin</b></h1><p>For GPS Operators only. See who took a key, who returned it, and which keys are still out.</p></div>
+  <div class="flow"><span>Driver/Helper: Key Issue or Turn-in QR</span>→<span>GPS Operator: Scan + Confirm</span>→<span>Admin: Key log</span></div>
  </div>
  <form id="loginForm">
   <h2>GPS Operator login</h2>
@@ -58,87 +61,119 @@ label.f{display:grid;gap:5px;font-size:14px;font-weight:500}
 <style>
 #main header{background:var(--ink);color:#fff;position:sticky;top:0;z-index:5}
 @media(max-width:700px){#main header{position:static}}
-#main header .in{max-width:1240px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-#main header .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-right:auto}
+#main header .in{max-width:1240px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-right:auto}
 nav{display:flex;gap:4px;overflow-x:auto}
 nav button{background:none;border:0;color:#cfc9c2;padding:10px 14px;border-radius:10px;cursor:pointer;min-height:44px;font-weight:500;white-space:nowrap}
 nav button.on{background:var(--red);color:#fff;font-weight:700}
 .who{font-size:14px;color:#cfc9c2;display:flex;align-items:center;gap:8px}
 .who button{background:none;border:1px solid #4a443e;color:#fff;border-radius:10px;padding:6px 12px;min-height:36px;cursor:pointer}
-.wrap{max-width:1240px;margin:auto;padding:24px 16px 60px;display:grid;gap:20px}
+#live{display:flex;align-items:center;gap:6px;font-size:13px;color:#cfc9c2}
+#live i{width:9px;height:9px;border-radius:50%;background:#6b655e;display:inline-block}
+.wrap{max-width:1240px;margin:auto;padding:24px 16px 60px;display:grid;gap:18px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between}
 .bar h1{font-size:clamp(28px,4vw,40px);font-weight:800}
-.bar .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.muted{color:var(--mute);font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .panel{background:var(--panel);border-radius:18px;padding:20px;border:1px solid var(--line)}
-.panel h3{font-size:18px;margin-bottom:12px}
+.panel h3{font-size:18px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--mute);text-align:center;padding:24px;margin:0}
+.x{background:none;border:0;color:var(--mute);cursor:pointer;min-width:36px;min-height:36px;border-radius:8px;font-size:20px;line-height:1}
+.x:hover{background:#c8371e14;color:var(--red)}
+@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <section id="main" class="hide">
  <header><div class="in">
   <div class="brand"><svg width="28" height="31" viewBox="0 0 96 106"><path d="M48 3 91 28v50L48 103 5 78V28Z" fill="#c8371e"/></svg>KMS Admin</div>
-  <nav><button data-p="dash" class="on">Dashboard</button><button data-p="recs">Records</button><button data-p="accts">Accounts</button></nav>
-  <span id="live" title="Real-time updates" style="display:flex;align-items:center;gap:6px;font-size:13px;color:#cfc9c2"><i id="liveDot" style="width:9px;height:9px;border-radius:50%;background:#6b655e;display:inline-block"></i><span id="liveTxt">Connecting…</span></span>
+  <nav><button data-p="dash" class="on">Dashboard</button><button data-p="hist">History</button><button data-p="accts">Accounts</button></nav>
+  <span id="live" title="Real-time updates"><i id="liveDot"></i><span id="liveTxt">Connecting…</span></span>
   <div class="who"><span id="whoName"></span><button id="logout">Log out</button></div>
  </div></header>
 
  <style>
  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
- .kpi{background:var(--panel);border-radius:18px;padding:18px;border:1px solid var(--line)}
- .kpi.big{background:var(--red);color:#fff;border-color:var(--red)}
- .kpi b{display:block;font-size:clamp(34px,4.5vw,52px);font-weight:800;line-height:1}
- .kpi span{font-size:14px;color:var(--mute)}.kpi.big span{color:#ffe1da}
- .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
- @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}}
- .cols{display:flex;align-items:flex-end;gap:4px;height:220px;padding-top:20px}
- .cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;position:relative}
- .cols i{display:block;width:100%;max-width:34px;background:var(--red);border-radius:5px 5px 0 0;min-height:2px}
- .cols i.c2{background:var(--ink)}
+ .kpi{background:var(--panel);border-radius:18px;padding:16px 18px;border:1.5px solid var(--line);text-align:left;cursor:pointer;color:var(--ink);display:grid;gap:4px}
+ .kpi b{font-size:clamp(34px,4.5vw,50px);font-weight:800;line-height:1}
+ .kpi span{font-size:14px;color:var(--mute)}
+ .kpi small{font-size:13px;font-weight:700}
+ .kpi.issue b{color:var(--issue)}.kpi.turnin b{color:var(--turn)}
+ .kpi.on{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+ @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ .grid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+ @media(max-width:980px){.grid2{grid-template-columns:minmax(0,1fr)}}
+ .legend{display:flex;gap:14px;font-size:13px;color:var(--mute)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--issue)}.legend i.t{background:var(--turn)}
+ .cols{display:flex;align-items:flex-end;gap:3px;height:230px;margin-top:14px}
+ .cols button{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;background:none;border:0;padding:0 1px;cursor:pointer;border-radius:8px}
+ .cols button.sel{background:var(--soft)}
+ .cols .pair{display:flex;gap:2px;width:100%;justify-content:center;align-items:flex-end;flex:1}
+ .cols i{display:block;width:45%;max-width:16px;border-radius:4px 4px 0 0;min-height:2px}
+ .cols i.a{background:var(--issue)}.cols i.b{background:var(--turn)}
+ .cols em{font-style:normal;font-size:11px;font-weight:700;color:var(--mute);min-height:15px;white-space:nowrap}
  .cols small{font-size:11px;color:var(--mute);white-space:nowrap}
- .cols em{font-style:normal;font-size:12px;font-weight:700}
- .rows{display:grid;gap:10px}
- .rows .r{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
- .rows .r span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
- .rows .t{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}.rows .t i{display:block;height:100%;background:var(--red);border-radius:7px}
- .legend{display:flex;gap:14px;font-size:13px;color:var(--mute)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--red)}.legend i.c2{background:var(--ink)}
- .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
- .hours div{aspect-ratio:1;border-radius:4px;background:var(--soft)}
- .hlab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+ @media(max-width:600px){.cols em{display:none}}
+ .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+ .cal-head button{background:var(--soft);border:1.5px solid var(--line);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer;font-size:18px}
+ .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+ .cal .dow{font-size:12px;color:var(--mute);text-align:center;padding:2px 0}
+ .cal button{aspect-ratio:1/1.05;border:1.5px solid transparent;background:var(--soft);border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;color:var(--ink)}
+ .cal button.out{background:none;color:#bdb6ae}
+ .cal button:disabled{opacity:.45;cursor:default}
+ .cal button.today{border-color:var(--ink)}
+ .cal button.sel{background:var(--ink);color:#fff}
+ .cal button b{font-size:14px;font-weight:700}
+ .cal .dots{display:flex;gap:4px;font-size:11px;font-weight:800;line-height:1;min-height:11px}
+ .cal .dots span:first-child{color:var(--issue)}.cal .dots span:last-child{color:var(--turn)}
+ .cal button.sel .dots span{color:#fff}
+ .day-nav{display:flex;gap:6px}
+ .day-nav button{background:var(--panel);border:1.5px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer;font-weight:700}
+ .day-nav button:disabled{opacity:.4;cursor:default}
+ .listhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+ .tabs{display:flex;gap:6px;flex-wrap:wrap}
+ .tabs button{border:1.5px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;font-weight:500}
+ .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
  </style>
  <div class="wrap" id="p-dash">
-  <div class="bar"><div><h1 id="dashTitle">Dashboard</h1><p class="muted" id="dashSub"></p></div>
-   <div class="ctl"><select id="range" aria-label="Date range"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select><button class="btn alt" id="refresh">Refresh</button></div></div>
-  <div class="kpis" id="kpis"></div>
-  <div class="grid2">
-   <div class="panel"><div class="bar" style="margin-bottom:4px"><h3>Clearances per day</h3><div class="legend"><span><i></i>Confirmed</span><span><i class="c2"></i>Generated</span></div></div><div class="cols" id="daily"></div></div>
-   <div class="panel"><h3>Top units</h3><div class="rows" id="topUnits"></div></div>
+  <div class="bar">
+   <div><h1 id="dayTitle">Today</h1><p class="muted" id="daySub"></p></div>
+   <div class="day-nav"><button id="dPrev" aria-label="Previous day">‹</button><button id="dToday">Today</button><button id="dNext" aria-label="Next day">›</button></div>
   </div>
-  <div class="grid2">
-   <div class="panel"><h3>Busiest hours (confirmed)</h3><div class="hours" id="hours"></div><div class="hlab"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></div>
-   <div class="panel"><h3>Top drivers</h3><div class="rows" id="topDrivers"></div></div>
+  <div class="kpis">
+   <button class="kpi issue" data-k="issue"><span>Key Issue</span><b id="kIssue">0</b><small>See who took keys</small></button>
+   <button class="kpi turnin" data-k="turnin"><span>Key Turn-in (returned)</span><b id="kTurn">0</b><small>See who returned keys</small></button>
+   <button class="kpi" data-k="out"><span>Keys still out (now)</span><b id="kOut">0</b><small>See units not returned</small></button>
+   <button class="kpi" data-k="all"><span>People who scanned</span><b id="kPeople">0</b><small>See the full log</small></button>
   </div>
-  <div class="panel"><h3>Latest confirmations</h3><div id="latest"></div></div>
+
+  <div class="panel">
+   <div class="listhead"><h3 id="listTitle">Key log</h3>
+    <div class="tabs" id="listTabs"><button data-k="all">All</button><button data-k="issue">Key Issue</button><button data-k="turnin">Key Turn-in</button><button data-k="out">Still out</button></div></div>
+   <div class="scroll" id="list"></div>
+  </div>
+
+  <div class="grid2">
+   <div class="panel"><div class="listhead"><h3>Key Issue vs Key Turn-in</h3><div class="legend"><span><i></i>Key Issue</span><span><i class="t"></i>Key Turn-in</span></div></div>
+    <p class="muted" style="margin:0">Last 14 days. Tap a day to open it.</p>
+    <div class="cols" id="chart"></div></div>
+   <div class="panel"><div class="cal-head"><button id="mPrev" aria-label="Previous month">‹</button><h3 id="mTitle"></h3><button id="mNext" aria-label="Next month">›</button></div>
+    <div class="cal" id="cal"></div>
+    <p class="muted" style="margin:10px 0 0"><b style="color:var(--issue)">Red</b> = Key Issue · <b style="color:var(--turn)">Blue</b> = Key Turn-in</p></div>
+  </div>
  </div>
 
- <style>
- table{width:100%;border-collapse:collapse;font-size:15px}
- th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:1.5px solid var(--ink)}
- td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
- tr:hover td{background:var(--soft)}
- td.mono{font-variant-numeric:tabular-nums}
- .scroll{overflow-x:auto}
- .empty{color:var(--mute);text-align:center;padding:24px}
- @media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
- </style>
- <div class="wrap hide" id="p-recs">
-  <div class="bar"><div><h1>Records</h1><p class="muted" id="recSub"></p></div>
-   <div class="ctl"><button class="btn alt" id="copyCsv">Copy as CSV</button><button class="btn dark" id="dlCsv">Download CSV</button></div></div>
+ <div class="wrap hide" id="p-hist">
+  <div class="bar"><div><h1>History</h1><p class="muted" id="histSub"></p></div>
+   <div class="ctl"><button class="btn alt" id="dlCsv">Download CSV</button><button class="btn" id="delSel" disabled>Delete selected</button></div></div>
   <div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
-   <label class="f" style="flex:2 1 220px">Search<input id="q" placeholder="Name, plate, unit, driver, code"></label>
-   <label class="f" style="flex:1 1 140px">Status<select id="st"><option value="">All</option><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="expired">Expired</option></select></label>
+   <label class="f" style="flex:2 1 220px">Search<input id="q" placeholder="Name, plate, unit, account"></label>
+   <label class="f" style="flex:1 1 150px">Type<select id="hk"><option value="">All</option><option value="issue">Key Issue</option><option value="turnin">Key Turn-in</option></select></label>
    <label class="f" style="flex:1 1 150px">From<input type="date" id="from"></label>
    <label class="f" style="flex:1 1 150px">To<input type="date" id="to"></label>
   </div>
-  <div class="panel scroll"><table class="stack"><thead><tr><th>Generated</th><th>Name</th><th>Plate #</th><th>Unit #</th><th>Driver</th><th>Status</th><th>Confirmed</th><th>Operator</th><th>Code</th></tr></thead><tbody id="recBody"></tbody></table></div>
+  <div class="panel scroll"><table class="stack"><thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all" style="min-height:0;width:18px;height:18px"></th><th>Date &amp; time</th><th>Type</th><th>Name</th><th>Plate #</th><th>Unit #</th><th>Key was issued to</th><th>Confirmed by</th><th></th></tr></thead><tbody id="histBody"></tbody></table></div>
  </div>
 
  <style>
@@ -147,12 +182,13 @@ nav button.on{background:var(--red);color:#fff;font-weight:700}
  dialog form{padding:24px;display:grid;gap:14px}
  .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
  .chk{display:flex;gap:10px;align-items:center;font-weight:500}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--red)}
- .link{background:none;border:0;color:var(--red);font-weight:700;cursor:pointer;min-height:36px;padding:0 4px}
+ .link{background:none;border:0;color:var(--red);font-weight:700;cursor:pointer;min-height:36px;padding:0 6px}
+ .link.grey{color:var(--mute)}
  </style>
  <div class="wrap hide" id="p-accts">
-  <div class="bar"><div><h1>Accounts</h1><p class="muted">Drivers and helpers sign in to the Driver app; operators sign in to the Operator app and this website.</p></div>
+  <div class="bar"><div><h1>Accounts</h1><p class="muted">Drivers and helpers log in to KMS Driver/Helper. GPS Operators log in to KMS GPS Operator and this website.</p></div>
    <div class="ctl"><button class="btn" id="addAcct">Add account</button></div></div>
-  <div class="panel scroll"><table class="stack"><thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th>Last login</th><th>Clearances</th><th>Confirmations</th><th></th></tr></thead><tbody id="acctBody"></tbody></table></div>
+  <div class="panel scroll"><table class="stack"><thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th>Last login</th><th>Key Issue</th><th>Key Turn-in</th><th></th></tr></thead><tbody id="acctBody"></tbody></table></div>
  </div>
  <dialog id="dlg"><form id="acctForm" method="dialog">
   <h2 id="dlgTitle" style="font-size:24px">Add account</h2>
@@ -164,6 +200,11 @@ nav button.on{background:var(--red);color:#fff;font-weight:700}
   <p class="err" id="aErr"></p>
   <div class="acts"><button type="button" class="btn alt" id="dlgCancel">Cancel</button><button class="btn" id="dlgSave">Save</button></div>
  </form></dialog>
+ <dialog id="ask"><form method="dialog">
+  <h2 id="askTitle" style="font-size:22px"></h2>
+  <p id="askText" class="muted" style="margin:0;font-size:15px"></p>
+  <div class="acts"><button class="btn alt" value="no">Cancel</button><button class="btn" value="yes" id="askYes">Delete</button></div>
+ </form></dialog>
 </section>
 <div id="toast" style="visibility:hidden;position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;transition:transform .25s;z-index:20;max-width:90vw"></div>
 
@@ -173,26 +214,35 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 {
 const SB_URL = 'https://uhcbhblsmydozcdgyqzy.supabase.co';
 const SB_KEY = 'sb_publishable_QW93Q0F33RwqJrSbSTqIOA_YteMQF8r';
-const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated.',WRONG_APP:'Only GPS Operators can sign in here.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_ALLOWED:'Not allowed.',USERNAME_TAKEN:'That username is already taken.',PASSWORD_SHORT:'Password must be at least 4 characters.',SELF_LOCKOUT:'You can’t deactivate your own account or remove its operator role.'};
+const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated.',WRONG_APP:'Only GPS Operators can sign in here.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_ALLOWED:'Not allowed.',USERNAME_TAKEN:'That username is already taken.',PASSWORD_SHORT:'Password must be at least 4 characters.',SELF_LOCKOUT:'You can’t deactivate your own account or remove its operator role.',SELF_DELETE:'You can’t delete your own account.',NOT_FOUND:'Not found.'};
+const KIND = {issue:'Key Issue', turnin:'Key Turn-in'};
+const ROLE = {driver:'Driver',helper:'Helper',operator:'GPS Operator'};
 
 async function rpc(fn, args){
   let r;
   try { r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}) }
   catch { throw new Error('Can’t reach the server.') }
   const j = await r.json().catch(()=>null);
-  if (!r.ok) { const code = (j && j.message || '').trim(); if (code==='SESSION_EXPIRED') { signOut(true) } throw new Error(ERR[code] || code || 'Server error. Please try again.') }
+  if (!r.ok) { const code = (j && j.message || '').trim(); if (code==='SESSION_EXPIRED') signOut(true); throw new Error(ERR[code] || 'Server error. Please try again.') }
   return j;
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = t => t ? new Date(t).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
-const dayKey = d => { const x=new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0') };
-const localDay = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d) };
 const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const dayKey = d => { const x=new Date(d); return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()) };
+const localDay = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d) };
+const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x };
+const tm = t => t ? new Date(t).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'}) : '';
+const dt = t => t ? new Date(t).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
+const roleTag = r => r ? `<span class="role">${esc(ROLE[r]||r)}</span>` : '';
 const toastEl = $('toast'); let tt;
 const toast = m => { toastEl.textContent=m; toastEl.style.visibility='visible'; toastEl.style.transform='translate(-50%,0)'; clearTimeout(tt); tt=setTimeout(()=>toastEl.style.transform='translate(-50%,140px)',2600) };
 const store = { get(){ try{return JSON.parse(localStorage.getItem('kms_admin'))}catch{return null} }, set(v){ try{localStorage.setItem('kms_admin',JSON.stringify(v))}catch{} } };
+function ask(title, text, yes='Delete'){ return new Promise(res=>{ $('askTitle').textContent=title; $('askText').textContent=text; $('askYes').textContent=yes; const d=$('ask'); d.returnValue=''; d.onclose=()=>res(d.returnValue==='yes'); d.showModal() }) }
 
-let S = { me: store.get(), recs: [], accts: [], page: 'dash' };
+const today0 = () => { const d=new Date(); d.setHours(0,0,0,0); return d };
+const S = { me: store.get(), page:'dash', day: today0(), month: null, view:'all', logs:[], out:[], hist:[], accts:[], sel:new Set() };
+S.month = new Date(S.day.getFullYear(), S.day.getMonth(), 1);
 
 function showApp(){
   $('login').classList.toggle('hide', !!S.me); $('main').classList.toggle('hide', !S.me);
@@ -200,9 +250,8 @@ function showApp(){
 }
 function signOut(expired){
   if (S.me && !expired) rpc('kms_logout',{p_token:S.me.token}).catch(()=>{});
-  S.me = null; store.set(null); showApp(); if (expired) $('lerr').textContent = ERR.SESSION_EXPIRED;
+  S.me=null; store.set(null); showApp(); if (expired) $('lerr').textContent = ERR.SESSION_EXPIRED;
 }
-
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lerr').textContent=''; $('lbtn').disabled=true;
   try { S.me = await rpc('kms_login',{p_username:$('lu').value,p_password:$('lp').value,p_app:'operator'}); store.set(S.me); $('lp').value=''; showApp() }
@@ -212,129 +261,171 @@ $('loginForm').addEventListener('submit', async e => {
 $('logout').onclick = () => signOut(false);
 
 function go(p){
-  if (!['dash','recs','accts'].includes(p)) p='dash';
-  S.page = p;
+  if (!['dash','hist','accts'].includes(p)) p='dash';
+  S.page=p;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  ['dash','recs','accts'].forEach(k=>$('p-'+k).classList.toggle('hide',k!==p));
+  ['dash','hist','accts'].forEach(k=>$('p-'+k).classList.toggle('hide',k!==p));
   if (location.hash.slice(1)!==p) history.replaceState(null,'','#'+p);
-  if (p==='accts') loadAccts(); else loadRecs();
+  refresh();
 }
 document.querySelector('nav').addEventListener('click', e => { const b=e.target.closest('button'); if (b) go(b.dataset.p) });
 window.addEventListener('hashchange', () => S.me && go(location.hash.slice(1)));
+const refresh = () => S.page==='dash' ? loadDash() : S.page==='hist' ? loadHist() : loadAccts();
 
-/* ---------- data ---------- */
-function rangeDates(){
-  if (S.page==='recs') {
-    const f=$('from').value, t=$('to').value;
-    const from = f ? localDay(f) : new Date(Date.now()-30*864e5);
-    const to = t ? new Date(localDay(t).getTime()+864e5) : new Date(Date.now()+60e3);
-    return [from,to];
-  }
-  const n=+$('range').value, from=new Date(); from.setHours(0,0,0,0); from.setDate(from.getDate()-(n-1));
-  return [from,new Date(Date.now()+60e3)];
+/* ================= DASHBOARD ================= */
+async function loadDash(){
+  const t0 = today0();
+  const mStart = new Date(S.month.getFullYear(), S.month.getMonth(), 1);
+  const mEnd = new Date(S.month.getFullYear(), S.month.getMonth()+1, 1);
+  const from = new Date(Math.min(mStart, addDays(t0,-13), S.day));
+  const to = new Date(Math.max(mEnd, addDays(t0,1), addDays(S.day,1)));
+  try {
+    const [logs, out] = await Promise.all([
+      rpc('kms_admin_clearances',{p_token:S.me.token,p_from:from.toISOString(),p_to:to.toISOString()}),
+      rpc('kms_admin_keys_out',{p_token:S.me.token})]);
+    S.logs = logs||[]; S.out = out||[];
+  } catch(err){ toast(err.message); return }
+  renderDash();
 }
-async function loadRecs(){
-  const [from,to] = rangeDates();
-  try { S.recs = await rpc('kms_admin_clearances',{p_token:S.me.token,p_from:from.toISOString(),p_to:to.toISOString()}) || [] }
-  catch(err){ toast(err.message); return }
-  S.page==='dash' ? renderDash(from) : renderRecs();
+function since(t){ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000)); return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min' }
+function rowHtml(r){
+  const other = r.kind==='turnin' && r.issued_to && r.issued_to.trim().toLowerCase()!==r.name.trim().toLowerCase();
+  const issued = r.kind==='turnin' ? (r.issued_to ? `${esc(r.issued_to)}${roleTag(r.issued_role)}<br><span class="muted">${esc(dt(r.issued_at))}</span>${other?'<br><span class="warn">Returned by another person</span>':''}` : '<span class="muted">No open Key Issue</span>') : '';
+  return `<tr><td class="num">${esc(S.page==='hist'?dt(r.at):tm(r.at))}</td><td><span class="tag ${esc(r.kind)}">${KIND[r.kind]}</span></td><td><b>${esc(r.name)}</b>${roleTag(r.role)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${issued}</td><td>${esc(r.operator)}</td><td><button class="x" data-del="${esc(r.id)}" title="Delete this record" aria-label="Delete record">×</button></td></tr>`;
 }
+function renderDash(){
+  const key = dayKey(S.day), isToday = key===dayKey(Date.now());
+  $('dayTitle').textContent = isToday ? 'Today' : S.day.toLocaleDateString('en-PH',{weekday:'long'});
+  $('daySub').textContent = S.day.toLocaleDateString('en-PH',{weekday:'short',month:'long',day:'numeric',year:'numeric'});
+  $('dNext').disabled = isToday;
+  const day = S.logs.filter(r=>dayKey(r.at)===key);
+  const iss = day.filter(r=>r.kind==='issue'), ret = day.filter(r=>r.kind==='turnin');
+  $('kIssue').textContent = iss.length; $('kTurn').textContent = ret.length; $('kOut').textContent = S.out.length;
+  $('kPeople').textContent = new Set(day.map(r=>r.name.trim().toLowerCase())).size;
+  document.querySelectorAll('.kpi').forEach(b=>b.classList.toggle('on',b.dataset.k===S.view));
+  document.querySelectorAll('#listTabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.view));
 
-/* ---------- dashboard ---------- */
-function renderDash(from){
-  const R=S.recs, conf=R.filter(r=>r.status==='confirmed'), today=dayKey(Date.now());
-  const n=+$('range').value;
-  $('dashSub').textContent = `${$('range').selectedOptions[0].text} · updated ${new Date().toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})}`;
-  const todayConf = conf.filter(r=>dayKey(r.confirmed_at)===today).length;
-  const rate = R.length ? Math.round(conf.length/R.length*100) : 0;
-  const units = new Set(conf.map(r=>r.unit)).size;
-  $('kpis').innerHTML = [
-    ['big',todayConf,'Confirmed today'],
-    ['',conf.length,`Confirmed, last ${n} days`],
-    ['',rate+'%','Confirm rate (generated QRs confirmed)'],
-    ['',units,'Units cleared']
-  ].map(([c,v,l])=>`<div class="kpi ${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  const dateTxt = isToday ? 'today' : 'on '+S.day.toLocaleDateString('en-PH',{month:'short',day:'numeric'});
+  let rows, title;
+  if (S.view==='out') { rows=S.out; title=`Keys still out (${rows.length})` }
+  else if (S.view==='issue') { rows=iss; title=`Who took a key ${dateTxt} (${rows.length})` }
+  else if (S.view==='turnin') { rows=ret; title=`Who returned a key ${dateTxt} (${rows.length})` }
+  else { rows=day; title=`Key log ${dateTxt} (${rows.length})` }
+  $('listTitle').textContent = title;
+  if (!rows.length) $('list').innerHTML = `<p class="empty">${S.view==='out'?'All keys are in.':'No records for this day.'}</p>`;
+  else if (S.view==='out') $('list').innerHTML = `<table class="stack"><thead><tr><th>Unit #</th><th>Plate #</th><th>Issued to</th><th>Issued at</th><th>Out for</th><th>Confirmed by</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.unit)}</b></td><td>${esc(r.plate)}</td><td>${esc(r.name)}${roleTag(r.role)}</td><td class="num">${esc(dt(r.at))}</td><td class="num">${esc(since(r.at))}</td><td>${esc(r.operator)}</td></tr>`).join('')}</tbody></table>`;
+  else $('list').innerHTML = `<table class="stack"><thead><tr><th>Time</th><th>Type</th><th>Name</th><th>Plate #</th><th>Unit #</th><th>Key was issued to</th><th>Confirmed by</th><th></th></tr></thead><tbody>${rows.map(rowHtml).join('')}</tbody></table>`;
 
-  const days=[]; for(let i=0;i<n;i++){ const d=new Date(from); d.setDate(d.getDate()+i); days.push(dayKey(d)) }
-  const gen={}, cf={}; R.forEach(r=>{ const k=dayKey(r.created_at); gen[k]=(gen[k]||0)+1 }); conf.forEach(r=>{ const k=dayKey(r.confirmed_at); cf[k]=(cf[k]||0)+1 });
-  const max=Math.max(1,...days.map(k=>Math.max(gen[k]||0,cf[k]||0)));
-  const step = Math.max(1, Math.ceil(n*46/($('daily').clientWidth||600)));
-  $('daily').innerHTML = days.map((k,i)=>{ const d=localDay(k);
-    return `<div title="${esc(k)}: ${cf[k]||0} confirmed, ${gen[k]||0} generated"><em>${cf[k]||''}</em><span style="display:flex;gap:2px;width:100%;justify-content:center;align-items:flex-end;height:100%"><i style="height:${(cf[k]||0)/max*100}%"></i><i class="c2" style="height:${(gen[k]||0)/max*100}%;opacity:.25"></i></span><small>${i%step?'&nbsp;':d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</small></div>` }).join('');
+  const t0=today0(), days=[...Array(14)].map((_,i)=>dayKey(addDays(t0,i-13)));
+  const cI={}, cT={}; S.logs.forEach(r=>{ const k=dayKey(r.at), o=r.kind==='issue'?cI:cT; o[k]=(o[k]||0)+1 });
+  const max=Math.max(1,...days.map(k=>Math.max(cI[k]||0,cT[k]||0)));
+  const step=Math.max(1,Math.ceil(14*48/($('chart').clientWidth||600)));
+  $('chart').innerHTML = days.map((k,i)=>{ const d=localDay(k), a=cI[k]||0, b=cT[k]||0;
+    return `<button data-day="${k}" class="${k===key?'sel':''}" title="${esc(d.toDateString())}: ${a} Key Issue, ${b} Key Turn-in"><em>${(a||b)?`${a}·${b}`:''}</em><span class="pair"><i class="a" style="height:${a/max*100}%"></i><i class="b" style="height:${b/max*100}%"></i></span><small>${(13-i)%step?'&nbsp;':d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</small></button>` }).join('');
 
-  const top = (key,el) => { const c={}; conf.forEach(r=>c[r[key]]=(c[r[key]]||0)+1);
-    const a=Object.entries(c).sort((x,y)=>y[1]-x[1]).slice(0,6), m=a[0]?.[1]||1;
-    $(el).innerHTML = a.length ? a.map(([k,v])=>`<div class="r"><span title="${esc(k)}">${esc(k)}</span><div class="t"><i style="width:${v/m*100}%"></i></div><b>${v}</b></div>`).join('') : '<p class="empty">No data yet.</p>' };
-  top('unit','topUnits'); top('name','topDrivers');
-
-  const h=Array(24).fill(0); conf.forEach(r=>h[new Date(r.confirmed_at).getHours()]++); const hm=Math.max(1,...h);
-  $('hours').innerHTML = h.map((v,i)=>`<div title="${i}:00 – ${v} confirmed" style="background:${v?`rgba(200,55,30,${.15+.85*v/hm})`:'var(--soft)'}"></div>`).join('');
-
-  const L=conf.slice().sort((a,b)=>new Date(b.confirmed_at)-new Date(a.confirmed_at)).slice(0,8);
-  $('latest').innerHTML = L.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Confirmed</th><th>Name</th><th>Plate #</th><th>Unit #</th><th>Operator</th></tr></thead><tbody>${L.map(r=>`<tr><td class="mono">${esc(fmt(r.confirmed_at))}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${esc(r.operator)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No confirmations in this period yet. Generate a QR in the Driver app and scan it with the Operator app.</p>';
+  $('mTitle').textContent = S.month.toLocaleDateString('en-PH',{month:'long',year:'numeric'});
+  const first = new Date(S.month.getFullYear(), S.month.getMonth(), 1), start = addDays(first, -first.getDay()), tk = dayKey(Date.now());
+  let cells = ['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>`<div class="dow">${d}</div>`).join('');
+  for (let i=0;i<42;i++){ const d=addDays(start,i), k=dayKey(d), inM=d.getMonth()===S.month.getMonth(), fut=d>new Date(), a=cI[k]||0, b=cT[k]||0;
+    if (i>=35 && !inM) break;
+    cells += `<button data-day="${k}" ${fut?'disabled':''} class="${inM?'':'out'} ${k===tk?'today':''} ${k===key?'sel':''}" aria-label="${esc(d.toDateString())}"><b>${d.getDate()}</b><span class="dots">${(a||b)?`<span>${a}</span><span>${b}</span>`:''}</span></button>` }
+  $('cal').innerHTML = cells;
+  $('mNext').disabled = new Date(S.month.getFullYear(), S.month.getMonth()+1, 1) > new Date();
 }
-$('range').onchange = loadRecs; $('refresh').onclick = loadRecs;
+document.querySelectorAll('.kpi').forEach(b=>b.onclick=()=>{ S.view=b.dataset.k; renderDash(); $('list').scrollIntoView({behavior:'smooth',block:'nearest'}) });
+$('listTabs').onclick = e => { const b=e.target.closest('button'); if (b) { S.view=b.dataset.k; renderDash() } };
+function setDay(d){ S.day=d; const m=new Date(d.getFullYear(),d.getMonth(),1); if (m.getTime()!==S.month.getTime()) { S.month=m; loadDash() } else renderDash() }
+$('chart').onclick = e => { const b=e.target.closest('[data-day]'); if (b) setDay(localDay(b.dataset.day)) };
+$('cal').onclick = e => { const b=e.target.closest('[data-day]'); if (b && !b.disabled) setDay(localDay(b.dataset.day)) };
+$('dPrev').onclick = () => { S.day=addDays(S.day,-1); S.month=new Date(S.day.getFullYear(),S.day.getMonth(),1); loadDash() };
+$('dNext').onclick = () => { const d=addDays(S.day,1); if (d<=new Date()) { S.day=d; S.month=new Date(d.getFullYear(),d.getMonth(),1); loadDash() } };
+$('dToday').onclick = () => { S.day=today0(); S.month=new Date(S.day.getFullYear(),S.day.getMonth(),1); loadDash() };
+$('mPrev').onclick = () => { S.month=new Date(S.month.getFullYear(),S.month.getMonth()-1,1); loadDash() };
+$('mNext').onclick = () => { S.month=new Date(S.month.getFullYear(),S.month.getMonth()+1,1); loadDash() };
 
-/* ---------- records ---------- */
-function filtered(){
-  const q=$('q').value.trim().toLowerCase(), st=$('st').value;
-  return S.recs.filter(r=>(!st||r.status===st) && (!q || [r.name,r.plate,r.unit,r.driver,r.code,r.operator].some(v=>String(v||'').toLowerCase().includes(q))));
+async function delRecords(ids){
+  if (!ids.length) return;
+  const ok = await ask(ids.length===1?'Delete this record?':`Delete ${ids.length} records?`, 'They will be removed from the key log and the charts.');
+  if (!ok) return;
+  try { const n = await rpc('kms_admin_delete_records',{p_token:S.me.token,p_ids:ids}); S.sel.clear(); toast(`${n} record${n===1?'':'s'} deleted`); refresh() } catch(err){ toast(err.message) }
 }
-function renderRecs(){
-  const F=filtered();
-  $('recSub').textContent = `${F.length} record${F.length===1?'':'s'}`;
-  $('recBody').innerHTML = F.length ? F.slice(0,500).map(r=>`<tr><td class="mono">${esc(fmt(r.created_at))}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${esc(r.driver)}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td><td class="mono">${esc(fmt(r.confirmed_at))}</td><td>${esc(r.operator)}</td><td class="mono">${esc(r.code)}</td></tr>`).join('') : '<tr><td colspan="9" class="empty">No records.</td></tr>';
-}
-['q','st'].forEach(id=>$(id).addEventListener('input',renderRecs));
-['from','to'].forEach(id=>$(id).addEventListener('change',loadRecs));
-const csv = () => { const cols=['created_at','name','plate','unit','driver','status','confirmed_at','operator','code'];
-  return [cols.join(',')].concat(filtered().map(r=>cols.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n') };
-$('copyCsv').onclick = async () => { try { await navigator.clipboard.writeText(csv()); toast('CSV copied') } catch { toast('Couldn’t copy.') } };
-$('dlCsv').onclick = () => { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'})); a.download=`kms-records-${dayKey(Date.now())}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000) };
+document.addEventListener('click', e => { const b=e.target.closest('[data-del]'); if (b) delRecords([b.dataset.del]) });
 
-/* ---------- accounts ---------- */
-const ROLE = {driver:'Driver',helper:'Helper',operator:'GPS Operator'};
+/* ================= HISTORY ================= */
+async function loadHist(){
+  if (!$('from').value) $('from').value = dayKey(addDays(today0(),-30));
+  if (!$('to').value) $('to').value = dayKey(today0());
+  const from = localDay($('from').value), to = addDays(localDay($('to').value),1);
+  try { S.hist = await rpc('kms_admin_clearances',{p_token:S.me.token,p_from:from.toISOString(),p_to:to.toISOString()}) || [] } catch(err){ toast(err.message); return }
+  S.sel.clear(); renderHist();
+}
+function histRows(){ const q=$('q').value.trim().toLowerCase(), k=$('hk').value;
+  return S.hist.filter(r=>(!k||r.kind===k) && (!q || [r.name,r.plate,r.unit,r.driver,r.issued_to].some(v=>String(v||'').toLowerCase().includes(q)))) }
+function renderHist(){
+  const F = histRows(), nI=F.filter(r=>r.kind==='issue').length;
+  $('histSub').textContent = `${F.length} record${F.length===1?'':'s'} · ${nI} Key Issue · ${F.length-nI} Key Turn-in`;
+  $('histBody').innerHTML = F.length ? F.slice(0,1000).map(r=>rowHtml(r).replace('<tr>',`<tr><td><input type="checkbox" data-sel="${esc(r.id)}" ${S.sel.has(r.id)?'checked':''} aria-label="Select" style="min-height:0;width:18px;height:18px"></td>`)).join('') : '<tr><td colspan="9" class="empty">No records.</td></tr>';
+  $('selAll').checked = F.length>0 && F.every(r=>S.sel.has(r.id));
+  $('delSel').disabled = !S.sel.size; $('delSel').textContent = S.sel.size ? `Delete selected (${S.sel.size})` : 'Delete selected';
+}
+['q','hk'].forEach(id=>$(id).addEventListener('input',()=>{ S.sel.clear(); renderHist() }));
+['from','to'].forEach(id=>$(id).addEventListener('change',loadHist));
+$('histBody').addEventListener('change', e => { const c=e.target.closest('[data-sel]'); if (!c) return; c.checked?S.sel.add(c.dataset.sel):S.sel.delete(c.dataset.sel); renderHist() });
+$('selAll').onchange = e => { histRows().forEach(r=>e.target.checked?S.sel.add(r.id):S.sel.delete(r.id)); renderHist() };
+$('delSel').onclick = () => delRecords([...S.sel]);
+$('dlCsv').onclick = () => {
+  const cols=[['at','Date time'],['kind','Type'],['name','Name'],['role','Role'],['plate','Plate'],['unit','Unit'],['issued_to','Key was issued to'],['issued_at','Issued at'],['operator','Confirmed by']];
+  const val=(r,c)=> c==='kind'?KIND[r.kind]:(c==='at'||c==='issued_at')?(r[c]?new Date(r[c]).toLocaleString('en-PH'):''):c==='role'?(ROLE[r.role]||''):(r[c]??'');
+  const csv=[cols.map(c=>c[1]).join(',')].concat(histRows().map(r=>cols.map(([c])=>'"'+String(val(r,c)).replace(/"/g,'""')+'"').join(','))).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`kms-key-log-${dayKey(Date.now())}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+
+/* ================= ACCOUNTS ================= */
 async function loadAccts(){
   try { S.accts = await rpc('kms_admin_accounts',{p_token:S.me.token}) || [] } catch(err){ toast(err.message); return }
-  $('acctBody').innerHTML = S.accts.map(a=>`<tr><td><b>${esc(a.username)}</b></td><td>${esc(a.full_name)}</td><td>${esc(ROLE[a.role]||a.role)}</td><td><span class="pill ${a.active?'confirmed':'expired'}">${a.active?'Active':'Inactive'}</span></td><td class="mono">${esc(fmt(a.last_login))||'—'}</td><td class="mono">${esc(a.clearances)}</td><td class="mono">${esc(a.confirmations)}</td><td><button class="link" data-edit="${esc(a.id)}">Edit</button></td></tr>`).join('');
+  $('acctBody').innerHTML = S.accts.length ? S.accts.map(a=>`<tr><td><b>${esc(a.username)}</b></td><td>${esc(a.full_name)}</td><td>${esc(ROLE[a.role]||a.role)}</td><td><span class="tag ${a.active?'turnin':'issue'}">${a.active?'Active':'Inactive'}</span></td><td class="num">${esc(dt(a.last_login))||'—'}</td><td class="num">${a.role==='operator'?'—':esc(a.issues)}</td><td class="num">${a.role==='operator'?'—':esc(a.turnins)}</td><td style="white-space:nowrap"><button class="link" data-edit="${esc(a.id)}">Edit</button>${a.username===S.me.username?'':`<button class="link grey" data-delacct="${esc(a.id)}">Delete</button>`}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">No accounts.</td></tr>';
 }
-let editing = null;
+let editing=null;
 function openDlg(a){
-  editing = a || null;
+  editing=a||null;
   $('dlgTitle').textContent = a ? 'Edit account' : 'Add account';
-  $('aU').value = a?.username||''; $('aN').value = a?.full_name||''; $('aR').value = a?.role||'driver';
-  $('aP').value = ''; $('aP').required = !a; $('aPl').textContent = a ? 'New password (leave blank to keep the current one)' : 'Password';
+  $('aU').value=a?.username||''; $('aN').value=a?.full_name||''; $('aR').value=a?.role||'driver';
+  $('aP').value=''; $('aP').required=!a; $('aPl').textContent = a ? 'New password (leave blank to keep the current one)' : 'Password';
   $('aA').checked = a ? a.active : true; $('aErr').textContent=''; $('dlg').showModal();
 }
 $('addAcct').onclick = () => openDlg();
-$('acctBody').addEventListener('click', e => { const b=e.target.closest('[data-edit]'); if (b) openDlg(S.accts.find(a=>a.id===b.dataset.edit)) });
+$('acctBody').addEventListener('click', async e => {
+  const ed=e.target.closest('[data-edit]'); if (ed) return openDlg(S.accts.find(a=>a.id===ed.dataset.edit));
+  const dl=e.target.closest('[data-delacct]'); if (!dl) return;
+  const a=S.accts.find(x=>x.id===dl.dataset.delacct);
+  if (!await ask(`Delete ${a.full_name}?`, `The account “${a.username}” will be removed and can no longer log in. Their past key records stay in History.`)) return;
+  try { await rpc('kms_admin_delete_account',{p_token:S.me.token,p_id:a.id}); toast('Account deleted'); loadAccts() } catch(err){ toast(err.message) }
+});
 $('dlgCancel').onclick = () => $('dlg').close();
 $('acctForm').addEventListener('submit', async e => {
   e.preventDefault(); $('aErr').textContent='';
   try {
     await rpc('kms_admin_save_account',{p_token:S.me.token,p_id:editing?.id||null,p_username:$('aU').value.trim().toLowerCase(),p_full_name:$('aN').value,p_role:$('aR').value,p_password:$('aP').value,p_active:$('aA').checked});
     $('dlg').close(); toast('Account saved'); loadAccts();
-  } catch(err){ $('aErr').textContent = err.message }
+  } catch(err){ $('aErr').textContent=err.message }
 });
 
-/* ---------- real-time ---------- */
+/* ================= REAL-TIME ================= */
 let rtTimer;
 function onChange(op){
   if (!S.me) return;
   clearTimeout(rtTimer);
-  rtTimer = setTimeout(()=>{ if (S.page!=='accts') loadRecs(); if (op==='update') toast('New confirmation received'); else if (op==='insert') toast('New QR generated by a driver') }, 300);
+  rtTimer=setTimeout(()=>{ if (S.page!=='accts' && !$('dlg').open && !$('ask').open) refresh(); if (op==='update') toast('Key log updated') },300);
 }
-function setLive(on){ $('liveDot').style.background = on ? '#3ccf7a' : '#6b655e'; $('liveTxt').textContent = on ? 'Live' : 'Reconnecting…' }
-function startRealtime(){
+function setLive(on){ $('liveDot').style.background = on?'#3ccf7a':'#6b655e'; $('liveTxt').textContent = on?'Live':'Reconnecting…' }
+(function(){
   if (!window.supabase) { setLive(false); return }
   const sb = window.supabase.createClient(SB_URL, SB_KEY);
-  sb.channel('kms-updates').on('broadcast',{event:'changed'}, m => onChange(m.payload && m.payload.op))
-    .subscribe(st => setLive(st==='SUBSCRIBED'));
-}
-startRealtime();
-// safety net in case the live connection drops
-setInterval(()=>{ if (S.me && !document.hidden && S.page!=='accts' && !$('dlg').open) loadRecs() }, 15000);
-document.addEventListener('visibilitychange', ()=>{ if (!document.hidden && S.me && S.page!=='accts') loadRecs() });
+  sb.channel('kms-updates').on('broadcast',{event:'changed'},m=>onChange(m.payload&&m.payload.op)).subscribe(st=>setLive(st==='SUBSCRIBED'));
+})();
+setInterval(()=>{ if (S.me && !document.hidden && S.page!=='accts' && !$('dlg').open && !$('ask').open) refresh() }, 20000);
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden && S.me) refresh() });
+
 showApp();
 }
 </script>

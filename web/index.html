@@ -43,6 +43,19 @@ input:focus{outline:2px solid var(--red);border-color:var(--red)}
 .card div span{color:var(--mute)}.card div b{text-align:right;overflow-wrap:anywhere}
 .pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;align-self:start}
 .pill.ok{background:#1d7a4622;color:var(--ok)}.pill.bad{background:#c8371e22;color:var(--red)}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kinds label{border:2px solid var(--line);border-radius:14px;padding:14px 10px;text-align:center;font-weight:800;font-size:17px;cursor:pointer;background:var(--soft)}
+.kinds input{position:absolute;opacity:0;pointer-events:none}
+.kinds label:has(input:checked).issue{border-color:#c8371e;background:#c8371e14;color:#c8371e}
+.kinds label:has(input:checked).turnin{border-color:#1f6f8b;background:#1f6f8b14;color:#1f6f8b}
+.kinds small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.note{font-size:14px;border-radius:12px;padding:10px 12px;background:var(--soft);margin:0}
+.note.warn{background:#f5d77a55;color:#5c3d00}
+.banner{border-radius:16px;padding:14px 16px;color:#fff;font-weight:800;font-size:22px;text-align:center}
+.banner.issue{background:#c8371e}.banner.turnin{background:#1f6f8b}
+.banner small{display:block;font-size:13px;font-weight:500;opacity:.85}
+.ktag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;margin-right:6px}
+.ktag.issue{background:#c8371e1c;color:#c8371e}.ktag.turnin{background:#1f6f8b1c;color:#1f6f8b}
 .qr{background:#fff;border-radius:20px;padding:16px;display:grid;place-items:center;border:1.5px solid var(--line)}
 .qr svg{width:240px;height:240px;display:block}
 .done{display:grid;place-items:center;text-align:center;gap:10px;margin:auto 0}
@@ -65,7 +78,9 @@ const ROLE = window.KMS_ROLE || 'driver';            // 'driver' or 'gps'
 const VALID_MIN = 5;
 const SB_URL = 'https://uhcbhblsmydozcdgyqzy.supabase.co';
 const SB_KEY = 'sb_publishable_QW93Q0F33RwqJrSbSTqIOA_YteMQF8r';
-const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated. Please contact the GPS Operator.',WRONG_APP:'This account can’t be used in this app.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_FOUND:'QR code not recognized.',CANNOT_CONFIRM:'Can’t confirm: the QR is expired or already used.',MISSING_FIELDS:'Please fill in all fields.'};
+const KIND = {issue:'Key Issue', turnin:'Key Turn-in'};
+const ROLEN = {driver:'Driver', helper:'Helper', operator:'GPS Operator'};
+const ERR = {BAD_KIND:'Choose Key Issue or Key Turn-in.',BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated. Please contact the GPS Operator.',WRONG_APP:'This account can’t be used in this app.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_FOUND:'QR code not recognized.',CANNOT_CONFIRM:'Can’t confirm: the QR is expired or already used.',MISSING_FIELDS:'Please fill in all fields.'};
 async function rpc(fn, args){
   let r;
   try { r = await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}) }
@@ -90,7 +105,7 @@ let tt; const toast = m => { toastEl.textContent=m; toastEl.classList.add('show'
 const LOGO = `<svg class="logo" viewBox="0 0 96 106" aria-label="KMS logo"><path d="M48 3 91 28v50L48 103 5 78V28Z" fill="#c8371e"/><path d="M48 14 81 33v40L48 92 15 73V33Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><text x="48" y="62" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-weight="800" font-size="26">KMS</text></svg>`;
 const CHECK = `<svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="#1d7a46" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6"/></svg>`;
 
-const S = { user: load('kms_user2',null), qr: load('kms_qr2',null), form: load('kms_form',{name:'',plate:'',unit:''}), scanned:null, logs: [], confirmed:null, screen:'' };
+const S = { kind:'', user: load('kms_user2',null), qr: load('kms_qr2',null), form: load('kms_form',{name:'',plate:'',unit:''}), scanned:null, logs: [], confirmed:null, screen:'' };
 if (S.user && S.user.app !== ROLE) S.user = null;
 let timer, stream, scanLoop;
 
@@ -109,16 +124,21 @@ const screens = {
     <p class="hint">Internet connection required.</p>
   </form>`,
 
-  form: () => `${top('Driver')}<form class="body" id="clear">
-    <h1>Clearance Form</h1><p class="sub">Fill in the vehicle details.</p>
-    <label class="f">Name<input type="text" id="fn" value="${esc(S.form.name||S.user.name)}" required></label>
-    <label class="f">Plate #<input type="text" id="fp" value="${esc(S.form.plate)}" placeholder="ABC 1234" required style="text-transform:uppercase"></label>
+  form: () => `${top(ROLEN[S.user.role]||'Driver')}<form class="body" id="clear">
+    <h1>Clearance Form</h1><p class="sub">Choose what you are doing, then fill in the details.</p>
+    <div class="kinds" role="radiogroup" aria-label="Type">
+      <label class="issue"><input type="radio" name="kind" value="issue" ${S.kind==='issue'?'checked':''}>Key Issue<small>Taking the key</small></label>
+      <label class="turnin"><input type="radio" name="kind" value="turnin" ${S.kind==='turnin'?'checked':''}>Key Turn-in<small>Returning the key</small></label>
+    </div>
     <label class="f">Unit #<input type="text" id="fu" value="${esc(S.form.unit)}" placeholder="UNIT-07" required style="text-transform:uppercase"></label>
+    <p class="note" id="unitNote" hidden></p>
+    <label class="f">Plate #<input type="text" id="fp" value="${esc(S.form.plate)}" placeholder="ABC 1234" required style="text-transform:uppercase"></label>
+    <label class="f">Name<input type="text" id="fn" value="${esc(S.form.name||S.user.name)}" required></label>
     <button class="btn" style="margin-top:auto">GENERATE QR</button>
   </form>`,
 
-  qr: () => `${top('Driver','form')}<div class="body">
-    <h1>Your QR Code</h1><p class="sub">Show this to the GPS Operator.</p>
+  qr: () => `${top(ROLEN[S.user.role]||'Driver','form')}<div class="body">
+    <div class="banner ${esc(S.qr.kind)}">${KIND[S.qr.kind]||''}<small>Show this QR to the GPS Operator</small></div>
     <div class="qr" id="qrHere"></div>
     <p class="hint">Valid for <b id="cd"></b></p>
     <div class="card"><div><span>Name</span><b>${esc(S.qr.name)}</b></div><div><span>Plate #</span><b>${esc(S.qr.plate)}</b></div><div><span>Unit #</span><b>${esc(S.qr.unit)}</b></div><div><span>Code</span><b>${esc(S.qr.code)}</b></div></div>
@@ -131,17 +151,21 @@ const screens = {
     <button class="link" data-go="history">Today’s history</button>
   </div>`,
 
-  details: () => { const s=S.scanned, ok=s.status==='valid';
+  details: () => { const s=S.scanned, ok=s.status==='valid', other = s.kind==='turnin' && s.unit_out && (s.issued_to||'').trim().toLowerCase()!==(s.name||'').trim().toLowerCase();
+    let note='';
+    if (s.kind==='turnin' && s.unit_out) note = `<p class="note ${other?'warn':''}">Key was issued to <b>${esc(s.issued_to)}</b> (${esc(ROLEN[s.issued_role]||'')}) · ${esc(fmt(s.issued_at))}${other?'<br><b>Returned by a different person.</b>':''}</p>`;
+    else if (s.kind==='turnin') note = `<p class="note warn">No open Key Issue for ${esc(s.unit)}. Check the unit number.</p>`;
+    else if (s.unit_out) note = `<p class="note warn">This unit’s key is already out: issued to <b>${esc(s.issued_to)}</b> · ${esc(fmt(s.issued_at))}.</p>`;
     return `${top('GPS Operator','scan')}<div class="body">
-    <h1>Details</h1>
-    <span class="pill ${ok?'ok':'bad'}">${{valid:'Valid QR',expired:'Expired QR',confirmed:'QR already confirmed'}[s.status]}</span>
-    <div class="card"><div><span>Name</span><b>${esc(s.name)}</b></div><div><span>Plate #</span><b>${esc(s.plate)}</b></div><div><span>Unit #</span><b>${esc(s.unit)}</b></div><div><span>Driver account</span><b>${esc(s.driver_username)}</b></div><div><span>Generated</span><b>${esc(fmt(s.created_at))}</b></div><div><span>Code</span><b>${esc(s.code)}</b></div></div>
-    ${ok?'<button class="btn" id="confirm" style="margin-top:auto">CONFIRM DETAILS</button>':'<p class="hint" style="margin-top:auto">Ask the driver to generate a new QR.</p>'}
+    <div class="banner ${esc(s.kind)}">${KIND[s.kind]}<small>${{valid:'Valid QR',expired:'Expired QR',confirmed:'QR already confirmed'}[s.status]}</small></div>
+    <div class="card"><div><span>Name</span><b>${esc(s.name)}</b></div><div><span>Role</span><b>${esc(ROLEN[s.driver_role]||'—')}</b></div><div><span>Plate #</span><b>${esc(s.plate)}</b></div><div><span>Unit #</span><b>${esc(s.unit)}</b></div><div><span>Account</span><b>${esc(s.driver_username)}</b></div><div><span>Generated</span><b>${esc(fmt(s.created_at))}</b></div></div>
+    ${note}
+    ${ok?`<button class="btn" id="confirm" style="margin-top:auto;background:${s.kind==='turnin'?'#1f6f8b':'#c8371e'}">CONFIRM ${KIND[s.kind].toUpperCase()}</button>`:'<p class="hint" style="margin-top:auto">Ask the driver to generate a new QR.</p>'}
     <button class="btn alt" data-go="scan">Scan again</button>
   </div>` },
 
   ok: () => `${top('GPS Operator')}<div class="body">
-    <div class="done">${CHECK}<h1>Confirmed</h1><p class="sub" style="margin:0">Clearance recorded for ${esc(S.confirmed?.name)} (${esc(S.confirmed?.unit)}).</p></div>
+    <div class="done">${CHECK}<h1>${KIND[S.confirmed?.kind]||''} confirmed</h1><p class="sub" style="margin:0">${esc(S.confirmed?.name)} · ${esc(S.confirmed?.plate)} · ${esc(S.confirmed?.unit)}</p></div>
     <button class="btn" data-go="scan">Scan next QR</button>
   </div>`,
 
@@ -170,13 +194,29 @@ function go(scr){
   }
   if (scr==='scan') startCam();
   if (scr==='history') loadHistory();
+  if (scr==='form') { const fu=document.getElementById('fu'); fu.addEventListener('input',()=>{ clearTimeout(unitT); unitT=setTimeout(checkUnit,500) }); if (fu.value) checkUnit() }
+}
+let unitT, unitSeq=0;
+async function checkUnit(){
+  const fu=document.getElementById('fu'), note=document.getElementById('unitNote'); if (!fu||!note) return;
+  const unit=fu.value.trim().toUpperCase(); if (unit.length<2) { note.hidden=true; return }
+  const seq=++unitSeq;
+  try {
+    const r = await rpc('kms_unit_status',{p_token:S.user.token,p_unit:unit});
+    if (seq!==unitSeq || S.screen!=='form') return;
+    S.kind = r.suggest;
+    const radio=document.querySelector(`input[name=kind][value=${r.suggest}]`); if (radio) radio.checked=true;
+    note.hidden=false;
+    if (r.out) { note.className='note warn'; note.innerHTML=`The key of <b>${esc(unit)}</b> is out. Issued to <b>${esc(r.issued_to)}</b> (${esc(ROLEN[r.issued_role]||'')}) · ${esc(fmt(r.issued_at))}. <b>Key Turn-in</b> selected.`; const fp=document.getElementById('fp'); if (!fp.value) fp.value=r.plate||'' }
+    else { note.className='note'; note.innerHTML=`The key of <b>${esc(unit)}</b> is in. <b>Key Issue</b> selected.` }
+  } catch(e){ if (seq===unitSeq) note.hidden=true }
 }
 async function loadHistory(){
   const from=new Date(); from.setHours(0,0,0,0);
   try {
-    const rows = (await rpc('kms_admin_clearances',{p_token:S.user.token,p_from:from.toISOString(),p_to:new Date(Date.now()+60e3).toISOString()})||[]).filter(r=>r.status==='confirmed');
+    const rows = (await rpc('kms_admin_clearances',{p_token:S.user.token,p_from:from.toISOString(),p_to:new Date(Date.now()+60e3).toISOString()})||[]);
     const el=document.getElementById('histList'); if (!el) return;
-    el.innerHTML = rows.length ? `<ul class="log">${rows.map(l=>`<li><b>${esc(l.plate)} · ${esc(l.unit)}</b><small>${esc(l.name)} · ${esc(fmt(l.confirmed_at))} · ${esc(l.operator)}</small></li>`).join('')}</ul>` : '<p class="hint">No confirmations yet today.</p>';
+    el.innerHTML = rows.length ? `<ul class="log">${rows.map(l=>`<li><span class="ktag ${esc(l.kind)}">${KIND[l.kind]}</span><b>${esc(l.unit)} · ${esc(l.plate)}</b><small>${esc(l.name)} (${esc(ROLEN[l.role]||'')}) · ${esc(fmt(l.at))}${l.kind==='turnin'&&l.issued_to&&l.issued_to.trim().toLowerCase()!==l.name.trim().toLowerCase()?' · issued to '+esc(l.issued_to):''}</small></li>`).join('')}</ul>` : '<p class="hint">No scans confirmed yet today.</p>';
   } catch(e){ const el=document.getElementById('histList'); if (el) el.innerHTML='<p class="hint">'+esc(e.message)+'</p>' }
 }
 const home = () => ROLE==='driver' ? (S.qr && S.qr.by===S.user.username && Date.now()<new Date(S.qr.expires_at).getTime() ? 'qr' : 'form') : 'scan';
@@ -229,13 +269,17 @@ document.addEventListener('submit', e => {
       .catch(x=>{ err.textContent=x.message; busy(btn,false) });
   }
   if (e.target.id==='clear') {
+    const kind = (e.target.querySelector('input[name=kind]:checked')||{}).value;
+    if (!kind) { toast('Choose Key Issue or Key Turn-in.'); return }
+    S.kind = kind;
     S.form={name:fn.value.trim(),plate:fp.value.trim().toUpperCase(),unit:fu.value.trim().toUpperCase()}; save('kms_form',S.form);
     busy(btn,true);
-    rpc('kms_create_clearance',{p_token:S.user.token,p_name:S.form.name,p_plate:S.form.plate,p_unit:S.form.unit})
+    rpc('kms_create_clearance',{p_token:S.user.token,p_kind:kind,p_name:S.form.name,p_plate:S.form.plate,p_unit:S.form.unit})
       .then(r=>{ S.qr={...r,by:S.user.username}; save('kms_qr2',S.qr); vib(40); go('qr') })
       .catch(x=>{ toast(x.message); busy(btn,false) });
   }
 });
+document.addEventListener('change', e => { if (e.target.name==='kind') S.kind=e.target.value });
 document.addEventListener('click', e => {
   const b=e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-out')) { const t=S.user?.token; if (t) rpc('kms_logout',{p_token:t}).catch(()=>{}); S.user=null; save('kms_user2',null); S.scanned=null; go('login'); return }
@@ -256,6 +300,7 @@ window.kmsBack = () => {
   if (back) { go(back); return true }
   return false;
 };
+window.kmsAccept = t => accept(t);
 window.kmsResumeCam = () => { if (S.screen==='scan') startCam() };
 
 go(S.user ? home() : 'login');

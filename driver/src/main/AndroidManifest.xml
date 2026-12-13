@@ -8,7 +8,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="KMS Driver"
+        android:label="KMS Driver/Helper"
         android:theme="@style/Theme.KMS">
         <activity
             android:name="com.jj.kms.MainActivity"
