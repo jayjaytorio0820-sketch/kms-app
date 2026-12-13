@@ -3,6 +3,7 @@ name: Build KMS APKs
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ 'admin/**', 'README.md' ]
   workflow_dispatch:
 
 permissions:
