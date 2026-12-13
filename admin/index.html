@@ -43,7 +43,7 @@ label.f{display:grid;gap:5px;font-size:14px;font-weight:500}
 <section id="login">
  <div class="art">
   <svg width="64" height="70" viewBox="0 0 96 106" aria-label="KMS logo"><path d="M48 3 91 28v50L48 103 5 78V28Z" fill="#c8371e"/><text x="48" y="62" text-anchor="middle" fill="#fff" font-family="Schibsted Grotesk,sans-serif" font-weight="800" font-size="26">KMS</text></svg>
-  <div><h1>Key Management <b>Admin</b></h1><p>Para lamang sa GPS Operator. Dito makikita ang lahat ng clearance galing sa Driver app at Operator app, at dito rin pinamamahalaan ang mga account.</p></div>
+  <div><h1>Key Management <b>Admin</b></h1><p>For GPS Operators only. See every clearance from the Driver and Operator apps, and manage all accounts.</p></div>
   <div class="flow"><span>Driver app: Generate QR</span>→<span>Operator app: Scan + Confirm</span>→<span>Admin: Records + Analytics</span></div>
  </div>
  <form id="loginForm">
@@ -149,7 +149,7 @@ nav button.on{background:var(--red);color:#fff;font-weight:700}
  .link{background:none;border:0;color:var(--red);font-weight:700;cursor:pointer;min-height:36px;padding:0 4px}
  </style>
  <div class="wrap hide" id="p-accts">
-  <div class="bar"><div><h1>Accounts</h1><p class="muted">Drivers at helpers para sa Driver app, operators para sa Operator app at sa website na ito.</p></div>
+  <div class="bar"><div><h1>Accounts</h1><p class="muted">Drivers and helpers sign in to the Driver app; operators sign in to the Operator app and this website.</p></div>
    <div class="ctl"><button class="btn" id="addAcct">Add account</button></div></div>
   <div class="panel scroll"><table class="stack"><thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th>Last login</th><th>Clearances</th><th>Confirmations</th><th></th></tr></thead><tbody id="acctBody"></tbody></table></div>
  </div>
@@ -159,7 +159,7 @@ nav button.on{background:var(--red);color:#fff;font-weight:700}
   <label class="f">Full name<input id="aN" required></label>
   <label class="f">Role<select id="aR"><option value="driver">Driver</option><option value="helper">Helper</option><option value="operator">GPS Operator</option></select></label>
   <label class="f"><span id="aPl">Password</span><input id="aP" type="text" autocomplete="new-password"></label>
-  <label class="chk"><input type="checkbox" id="aA" checked>Active (pwedeng mag-login)</label>
+  <label class="chk"><input type="checkbox" id="aA" checked>Active (can log in)</label>
   <p class="err" id="aErr"></p>
   <div class="acts"><button type="button" class="btn alt" id="dlgCancel">Cancel</button><button class="btn" id="dlgSave">Save</button></div>
  </form></dialog>
@@ -171,14 +171,14 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 {
 const SB_URL = 'https://uhcbhblsmydozcdgyqzy.supabase.co';
 const SB_KEY = 'sb_publishable_QW93Q0F33RwqJrSbSTqIOA_YteMQF8r';
-const ERR = {BAD_LOGIN:'Mali ang username o password.',INACTIVE:'Naka-deactivate ang account na ito.',WRONG_APP:'GPS Operator lang ang pwedeng pumasok dito.',SESSION_EXPIRED:'Nag-expire ang session. Mag-login ulit.',NOT_ALLOWED:'Walang pahintulot.',USERNAME_TAKEN:'May gumagamit na ng username na iyan.',PASSWORD_SHORT:'Dapat 4 o higit pang character ang password.',SELF_LOCKOUT:'Hindi mo pwedeng i-deactivate o tanggalin ang operator role ng sarili mong account.'};
+const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated.',WRONG_APP:'Only GPS Operators can sign in here.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_ALLOWED:'Not allowed.',USERNAME_TAKEN:'That username is already taken.',PASSWORD_SHORT:'Password must be at least 4 characters.',SELF_LOCKOUT:'You can't deactivate your own account or remove its operator role.'};
 
 async function rpc(fn, args){
   let r;
   try { r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}) }
-  catch { throw new Error('Walang koneksyon sa server.') }
+  catch { throw new Error('Can't reach the server.') }
   const j = await r.json().catch(()=>null);
-  if (!r.ok) { const code = (j && j.message || '').trim(); if (code==='SESSION_EXPIRED') { signOut(true) } throw new Error(ERR[code] || code || 'May error sa server.') }
+  if (!r.ok) { const code = (j && j.message || '').trim(); if (code==='SESSION_EXPIRED') { signOut(true) } throw new Error(ERR[code] || code || 'Server error. Please try again.') }
   return j;
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -249,8 +249,8 @@ function renderDash(from){
   $('kpis').innerHTML = [
     ['big',todayConf,'Confirmed today'],
     ['',conf.length,`Confirmed, last ${n} days`],
-    ['',rate+'%','Confirm rate (generated QR na na-confirm)'],
-    ['',units,'Units na nabigyan ng clearance']
+    ['',rate+'%','Confirm rate (generated QRs confirmed)'],
+    ['',units,'Units cleared']
   ].map(([c,v,l])=>`<div class="kpi ${c}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 
   const days=[]; for(let i=0;i<n;i++){ const d=new Date(from); d.setDate(d.getDate()+i); days.push(dayKey(d)) }
@@ -262,14 +262,14 @@ function renderDash(from){
 
   const top = (key,el) => { const c={}; conf.forEach(r=>c[r[key]]=(c[r[key]]||0)+1);
     const a=Object.entries(c).sort((x,y)=>y[1]-x[1]).slice(0,6), m=a[0]?.[1]||1;
-    $(el).innerHTML = a.length ? a.map(([k,v])=>`<div class="r"><span title="${esc(k)}">${esc(k)}</span><div class="t"><i style="width:${v/m*100}%"></i></div><b>${v}</b></div>`).join('') : '<p class="empty">Wala pang data.</p>' };
+    $(el).innerHTML = a.length ? a.map(([k,v])=>`<div class="r"><span title="${esc(k)}">${esc(k)}</span><div class="t"><i style="width:${v/m*100}%"></i></div><b>${v}</b></div>`).join('') : '<p class="empty">No data yet.</p>' };
   top('unit','topUnits'); top('name','topDrivers');
 
   const h=Array(24).fill(0); conf.forEach(r=>h[new Date(r.confirmed_at).getHours()]++); const hm=Math.max(1,...h);
   $('hours').innerHTML = h.map((v,i)=>`<div title="${i}:00 – ${v} confirmed" style="background:${v?`rgba(200,55,30,${.15+.85*v/hm})`:'var(--soft)'}"></div>`).join('');
 
   const L=conf.slice().sort((a,b)=>new Date(b.confirmed_at)-new Date(a.confirmed_at)).slice(0,8);
-  $('latest').innerHTML = L.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Confirmed</th><th>Name</th><th>Plate #</th><th>Unit #</th><th>Operator</th></tr></thead><tbody>${L.map(r=>`<tr><td class="mono">${esc(fmt(r.confirmed_at))}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${esc(r.operator)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Wala pang na-confirm sa panahong ito. Gumawa ng QR sa Driver app at i-scan sa Operator app.</p>';
+  $('latest').innerHTML = L.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Confirmed</th><th>Name</th><th>Plate #</th><th>Unit #</th><th>Operator</th></tr></thead><tbody>${L.map(r=>`<tr><td class="mono">${esc(fmt(r.confirmed_at))}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${esc(r.operator)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No confirmations in this period yet. Generate a QR in the Driver app and scan it with the Operator app.</p>';
 }
 $('range').onchange = loadRecs; $('refresh').onclick = loadRecs;
 
@@ -281,13 +281,13 @@ function filtered(){
 function renderRecs(){
   const F=filtered();
   $('recSub').textContent = `${F.length} record${F.length===1?'':'s'}`;
-  $('recBody').innerHTML = F.length ? F.slice(0,500).map(r=>`<tr><td class="mono">${esc(fmt(r.created_at))}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${esc(r.driver)}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td><td class="mono">${esc(fmt(r.confirmed_at))}</td><td>${esc(r.operator)}</td><td class="mono">${esc(r.code)}</td></tr>`).join('') : '<tr><td colspan="9" class="empty">Walang record.</td></tr>';
+  $('recBody').innerHTML = F.length ? F.slice(0,500).map(r=>`<tr><td class="mono">${esc(fmt(r.created_at))}</td><td>${esc(r.name)}</td><td>${esc(r.plate)}</td><td>${esc(r.unit)}</td><td>${esc(r.driver)}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td><td class="mono">${esc(fmt(r.confirmed_at))}</td><td>${esc(r.operator)}</td><td class="mono">${esc(r.code)}</td></tr>`).join('') : '<tr><td colspan="9" class="empty">No records.</td></tr>';
 }
 ['q','st'].forEach(id=>$(id).addEventListener('input',renderRecs));
 ['from','to'].forEach(id=>$(id).addEventListener('change',loadRecs));
 const csv = () => { const cols=['created_at','name','plate','unit','driver','status','confirmed_at','operator','code'];
   return [cols.join(',')].concat(filtered().map(r=>cols.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n') };
-$('copyCsv').onclick = async () => { try { await navigator.clipboard.writeText(csv()); toast('Na-copy ang CSV') } catch { toast('Hindi ma-copy.') } };
+$('copyCsv').onclick = async () => { try { await navigator.clipboard.writeText(csv()); toast('CSV copied') } catch { toast('Couldn't copy.') } };
 $('dlCsv').onclick = () => { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'})); a.download=`kms-records-${dayKey(Date.now())}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000) };
 
 /* ---------- accounts ---------- */
@@ -301,7 +301,7 @@ function openDlg(a){
   editing = a || null;
   $('dlgTitle').textContent = a ? 'Edit account' : 'Add account';
   $('aU').value = a?.username||''; $('aN').value = a?.full_name||''; $('aR').value = a?.role||'driver';
-  $('aP').value = ''; $('aP').required = !a; $('aPl').textContent = a ? 'Bagong password (iwanang blangko kung hindi papalitan)' : 'Password';
+  $('aP').value = ''; $('aP').required = !a; $('aPl').textContent = a ? 'New password (leave blank to keep the current one)' : 'Password';
   $('aA').checked = a ? a.active : true; $('aErr').textContent=''; $('dlg').showModal();
 }
 $('addAcct').onclick = () => openDlg();
@@ -311,7 +311,7 @@ $('acctForm').addEventListener('submit', async e => {
   e.preventDefault(); $('aErr').textContent='';
   try {
     await rpc('kms_admin_save_account',{p_token:S.me.token,p_id:editing?.id||null,p_username:$('aU').value.trim().toLowerCase(),p_full_name:$('aN').value,p_role:$('aR').value,p_password:$('aP').value,p_active:$('aA').checked});
-    $('dlg').close(); toast('Na-save ang account'); loadAccts();
+    $('dlg').close(); toast('Account saved'); loadAccts();
   } catch(err){ $('aErr').textContent = err.message }
 });
 

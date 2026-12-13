@@ -65,16 +65,16 @@ const ROLE = window.KMS_ROLE || 'driver';            // 'driver' or 'gps'
 const VALID_MIN = 5;
 const SB_URL = 'https://uhcbhblsmydozcdgyqzy.supabase.co';
 const SB_KEY = 'sb_publishable_QW93Q0F33RwqJrSbSTqIOA_YteMQF8r';
-const ERR = {BAD_LOGIN:'Mali ang username o password.',INACTIVE:'Naka-deactivate ang account na ito. Kausapin ang GPS Operator.',WRONG_APP:'Hindi para sa app na ito ang account na iyan.',SESSION_EXPIRED:'Nag-expire ang session. Mag-login ulit.',NOT_FOUND:'Hindi kilala ang QR code na ito.',CANNOT_CONFIRM:'Hindi na ma-confirm: expired o nagamit na ang QR.',MISSING_FIELDS:'Punan ang lahat ng field.'};
+const ERR = {BAD_LOGIN:'Wrong username or password.',INACTIVE:'This account is deactivated. Please contact the GPS Operator.',WRONG_APP:'This account can't be used in this app.',SESSION_EXPIRED:'Session expired. Please log in again.',NOT_FOUND:'QR code not recognized.',CANNOT_CONFIRM:'Can't confirm: the QR is expired or already used.',MISSING_FIELDS:'Please fill in all fields.'};
 async function rpc(fn, args){
   let r;
   try { r = await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)}) }
-  catch { throw new Error('Walang internet. Subukan ulit.') }
+  catch { throw new Error('No internet connection. Please try again.') }
   const j = await r.json().catch(()=>null);
   if (!r.ok) {
     const code = (j && j.message || '').trim();
     if (code==='SESSION_EXPIRED' && S.user) { S.user=null; save('kms_user',null); setTimeout(()=>go('login'),0) }
-    throw new Error(ERR[code] || 'May error sa server.');
+    throw new Error(ERR[code] || 'Server error. Please try again.');
   }
   return j;
 }
@@ -106,11 +106,11 @@ const screens = {
     <label class="f">Password<input type="password" id="p" autocomplete="current-password" required></label>
     <p class="err" id="err"></p>
     <button class="btn">LOGIN</button>
-    <p class="hint">Kailangan ng internet.</p>
+    <p class="hint">Internet connection required.</p>
   </form>`,
 
   form: () => `${top('Driver')}<form class="body" id="clear">
-    <h1>Clearance Form</h1><p class="sub">Punan ang detalye ng sasakyan.</p>
+    <h1>Clearance Form</h1><p class="sub">Fill in the vehicle details.</p>
     <label class="f">Name<input type="text" id="fn" value="${esc(S.form.name||S.user.name)}" required></label>
     <label class="f">Plate #<input type="text" id="fp" value="${esc(S.form.plate)}" placeholder="ABC 1234" required style="text-transform:uppercase"></label>
     <label class="f">Unit #<input type="text" id="fu" value="${esc(S.form.unit)}" placeholder="UNIT-07" required style="text-transform:uppercase"></label>
@@ -118,30 +118,30 @@ const screens = {
   </form>`,
 
   qr: () => `${top('Driver','form')}<div class="body">
-    <h1>Your QR Code</h1><p class="sub">Ipakita ito sa GPS Operator.</p>
+    <h1>Your QR Code</h1><p class="sub">Show this to the GPS Operator.</p>
     <div class="qr" id="qrHere"></div>
     <p class="hint">Valid for <b id="cd"></b></p>
     <div class="card"><div><span>Name</span><b>${esc(S.qr.name)}</b></div><div><span>Plate #</span><b>${esc(S.qr.plate)}</b></div><div><span>Unit #</span><b>${esc(S.qr.unit)}</b></div><div><span>Code</span><b>${esc(S.qr.code)}</b></div></div>
   </div>`,
 
   scan: () => `${top('GPS Operator')}<div class="body">
-    <h1>Scan QR</h1><p class="sub">Itapat ang camera sa QR code ng driver.</p>
-    <div class="view" id="view"><video id="vid" playsinline muted></video><i></i><i></i><i></i><i></i><s></s><span id="vmsg">Pindutin ang SCAN QR</span></div>
+    <h1>Scan QR</h1><p class="sub">Point the camera at the driver's QR code.</p>
+    <div class="view" id="view"><video id="vid" playsinline muted></video><i></i><i></i><i></i><i></i><s></s><span id="vmsg">Tap SCAN QR</span></div>
     <button class="btn" id="scanBtn">SCAN QR</button>
-    <button class="link" data-go="history">History ngayong araw</button>
+    <button class="link" data-go="history">Today's history</button>
   </div>`,
 
   details: () => { const s=S.scanned, ok=s.status==='valid';
     return `${top('GPS Operator','scan')}<div class="body">
     <h1>Details</h1>
-    <span class="pill ${ok?'ok':'bad'}">${{valid:'Valid QR',expired:'Expired QR',confirmed:'Na-confirm na ang QR'}[s.status]}</span>
+    <span class="pill ${ok?'ok':'bad'}">${{valid:'Valid QR',expired:'Expired QR',confirmed:'QR already confirmed'}[s.status]}</span>
     <div class="card"><div><span>Name</span><b>${esc(s.name)}</b></div><div><span>Plate #</span><b>${esc(s.plate)}</b></div><div><span>Unit #</span><b>${esc(s.unit)}</b></div><div><span>Driver account</span><b>${esc(s.driver_username)}</b></div><div><span>Generated</span><b>${esc(fmt(s.created_at))}</b></div><div><span>Code</span><b>${esc(s.code)}</b></div></div>
-    ${ok?'<button class="btn" id="confirm" style="margin-top:auto">CONFIRM DETAILS</button>':'<p class="hint" style="margin-top:auto">Hilingin sa driver na gumawa ng bagong QR.</p>'}
+    ${ok?'<button class="btn" id="confirm" style="margin-top:auto">CONFIRM DETAILS</button>':'<p class="hint" style="margin-top:auto">Ask the driver to generate a new QR.</p>'}
     <button class="btn alt" data-go="scan">Scan again</button>
   </div>` },
 
   ok: () => `${top('GPS Operator')}<div class="body">
-    <div class="done">${CHECK}<h1>Confirmed</h1><p class="sub" style="margin:0">Na-record ang clearance ni ${esc(S.confirmed?.name)} (${esc(S.confirmed?.unit)}).</p></div>
+    <div class="done">${CHECK}<h1>Confirmed</h1><p class="sub" style="margin:0">Clearance recorded for ${esc(S.confirmed?.name)} (${esc(S.confirmed?.unit)}).</p></div>
     <button class="btn" data-go="scan">Scan next QR</button>
   </div>`,
 
@@ -164,7 +164,7 @@ function go(scr){
     const q = qrcode(0,'M'); q.addData('KMS2|'+S.qr.id); q.make();
     document.getElementById('qrHere').innerHTML = q.createSvgTag({cellSize:6, margin:2, scalable:true});
     const exp = new Date(S.qr.expires_at).getTime();
-    const tick = () => { const l=exp-Date.now(); if (l<=0) { toast('Expired na ang QR. Gumawa ng bago.'); go('form'); return }
+    const tick = () => { const l=exp-Date.now(); if (l<=0) { toast('QR expired. Please generate a new one.'); go('form'); return }
       document.getElementById('cd').textContent = Math.floor(l/60000)+':'+String(Math.floor(l/1000)%60).padStart(2,'0') };
     tick(); timer = setInterval(tick,1000);
   }
@@ -176,7 +176,7 @@ async function loadHistory(){
   try {
     const rows = (await rpc('kms_admin_clearances',{p_token:S.user.token,p_from:from.toISOString(),p_to:new Date(Date.now()+60e3).toISOString()})||[]).filter(r=>r.status==='confirmed');
     const el=document.getElementById('histList'); if (!el) return;
-    el.innerHTML = rows.length ? `<ul class="log">${rows.map(l=>`<li><b>${esc(l.plate)} · ${esc(l.unit)}</b><small>${esc(l.name)} · ${esc(fmt(l.confirmed_at))} · ${esc(l.operator)}</small></li>`).join('')}</ul>` : '<p class="hint">Wala pang na-confirm ngayong araw.</p>';
+    el.innerHTML = rows.length ? `<ul class="log">${rows.map(l=>`<li><b>${esc(l.plate)} · ${esc(l.unit)}</b><small>${esc(l.name)} · ${esc(fmt(l.confirmed_at))} · ${esc(l.operator)}</small></li>`).join('')}</ul>` : '<p class="hint">No confirmations yet today.</p>';
   } catch(e){ const el=document.getElementById('histList'); if (el) el.innerHTML='<p class="hint">'+esc(e.message)+'</p>' }
 }
 const home = () => ROLE==='driver' ? (S.qr && S.qr.by===S.user.username && Date.now()<new Date(S.qr.expires_at).getTime() ? 'qr' : 'form') : 'scan';
@@ -188,7 +188,7 @@ async function startCam(){
   try {
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
   } catch (e) {
-    msg.textContent = 'Hindi mabuksan ang camera. Payagan ang Camera permission, tapos pindutin ang SCAN QR.';
+    msg.textContent = 'Can't open the camera. Allow the Camera permission, then tap SCAN QR.';
     return;
   }
   if (S.screen!=='scan') { stopCam(); return }
@@ -212,7 +212,7 @@ let looking = false, lastBad = '';
 async function accept(text){
   if (looking) return;
   const m = /^KMS2\|([0-9a-f-]{36})$/i.exec(text);
-  if (!m) { if (text!==lastBad) { lastBad=text; toast('Hindi KMS QR code ito.') } return }
+  if (!m) { if (text!==lastBad) { lastBad=text; toast('This is not a KMS QR code.') } return }
   looking = true; vib(60);
   try { S.scanned = await rpc('kms_lookup_clearance',{p_token:S.user.token,p_id:m[1]}); go('details') }
   catch(e){ toast(e.message) }
